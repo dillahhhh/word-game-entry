@@ -209,6 +209,13 @@ export function findWords(rack) {
   return out;
 }
 
+/** Is this string the start of some dictionary word (a word still being spelled)? */
+export function isPrefix(str) {
+  if (str === '') return false;
+  for (const w of WORDS) if (w.startsWith(str)) return true;
+  return false;
+}
+
 /** The golden word of a round: the longest word its seed can make. */
 export function goldenWordOf(seed) {
   return seed.golden;

@@ -42,9 +42,48 @@ export function createWorld(seed) {
     wordsForged: 0,
     longestWord: '',
     best: 0,
+    newBest: false,
   };
   startRound(world);
   return world;
+}
+
+const VOWELS = 'AEIOU';
+const HIGH_VALUE = new Set(['J', 'Q', 'X', 'Z']);
+
+function countVowels(rack) {
+  let n = 0;
+  for (const ch of rack) if (VOWELS.includes(ch)) n += 1;
+  return n;
+}
+
+function countHighValue(rack) {
+  let n = 0;
+  for (const ch of rack) if (HIGH_VALUE.has(ch)) n += 1;
+  return n;
+}
+
+/**
+ * Draw one fresh tile that keeps the rack fair to play: 3-4 vowels in a
+ * 9-tile rack and at most one high-value letter (J/Q/X/Z) at a time. The
+ * check is on the count the draw would leave behind: a vowel is refused
+ * once the rack already holds 4, a consonant is refused while it holds
+ * fewer than 3. Seeded through world.rand, so a screenshot seed still
+ * deals the same racks.
+ */
+function drawFairLetter(world, rack) {
+  const vowels = countVowels(rack);
+  const high = countHighValue(rack);
+  for (let tries = 0; tries < 12; tries += 1) {
+    const ch = drawLetter(LETTER_BAG, world.rand);
+    if (high > 0 && HIGH_VALUE.has(ch)) continue;
+    if (vowels < 3 && !VOWELS.includes(ch)) continue;
+    if (vowels >= 4 && VOWELS.includes(ch)) continue;
+    return ch;
+  }
+  if (vowels < 3) return 'AEIOU'[Math.floor(world.rand() * 5)];
+  if (vowels >= 4) return 'BCDFGHKLMNPRSTWY'[Math.floor(world.rand() * 16)];
+  return drawLetter(LETTER_BAG, world.rand);
 }
 
 /** Deal a round's rack from its seed word, shuffled, topped up to RACK_SIZE. */
@@ -59,7 +98,7 @@ export function startRound(world) {
   world.timeLeft = ROUND_SECONDS;
   world.selected = [];
   let letters = [...seed.golden];
-  while (letters.length < RACK_SIZE) letters.push(seed.extra || drawLetter(LETTER_BAG, world.rand));
+  while (letters.length < RACK_SIZE) letters.push(seed.extra || drawFairLetter(world, letters));
   world.rack = shuffled(letters, world.rand);
   world.screen = SCREEN_PLAY;
   world.message = `Round ${world.round} — theme: ${seed.theme}. Find the GOLDEN WORD!`;
@@ -132,14 +171,20 @@ export function forge(world) {
   world.forged.unshift({ word, points, mult, golden });
   world.forged = world.forged.slice(0, 8);
   world.lastWord = word;
-  // Burn the forged tiles away; fresh letters drop in to refill the rack.
+  // Burn the forged tiles away; fresh letters drop in to refill the rack,
+  // each drawn fair against the tiles that stay, so the rack never turns
+  // vowel-starved or stacked with rare letters.
   const used = new Set(world.selected);
-  world.rack = world.rack.map((ch, i) => (used.has(i) ? drawLetter(LETTER_BAG, world.rand) : ch));
+  const kept = world.rack.filter((_, i) => !used.has(i));
+  const fresh = [];
+  for (let k = 0; k < used.size; k += 1) fresh.push(drawFairLetter(world, [...kept, ...fresh]));
+  let fi = 0;
+  world.rack = world.rack.map((ch, i) => (used.has(i) ? fresh[fi++] : ch));
   world.selected = [];
   world.message = golden
     ? `GOLDEN WORD! ${word} +${points} pts`
     : linked
-      ? `${word} forged — CHAIN x${mult}! +${points} pts`
+      ? `${word} forged — CHAIN ×${mult}! +${points} pts`
       : `${word} forged! +${points} pts`;
   world.messageKind = golden ? 'gold' : 'good';
   return golden ? EVENT_FORGED | EVENT_GOLDEN : EVENT_FORGED;
@@ -153,6 +198,7 @@ export function tick(world, dt) {
   world.timeLeft = 0;
   if (world.round >= ROUNDS) {
     world.screen = SCREEN_OVER;
+    world.newBest = world.score > world.best;
     world.best = Math.max(world.best, world.score);
     return EVENT_OVER;
   }
@@ -172,6 +218,7 @@ export function resetGame(world) {
   world.longestWord = '';
   world.bestChain = 0;
   world.goldenCount = 0;
+  world.newBest = false;
   startRound(world);
 }
 

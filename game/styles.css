@@ -7,8 +7,8 @@ body {
   background: #fff6e5;
   color: #22303c;
 }
-#app { max-width: 1280px; margin: 0 auto; padding: 10px 18px 16px; }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 2px 10px; }
+#app { max-width: 1280px; margin: 0 auto; padding: 14px 18px 20px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 2px 12px; }
 .brand { font-size: 34px; font-weight: 900; letter-spacing: 1px; color: #b45309; }
 .hud { display: flex; gap: 10px; }
 .stat { background: #fff; border: 2px solid #fcd34d; border-radius: 12px; padding: 6px 14px; min-width: 96px; text-align: center; }
@@ -16,34 +16,48 @@ body {
 .stat b { font-size: 24px; color: #22303c; }
 .stat.hot { background: #fef3c7; border-color: #f59e0b; }
 .stat.hot b { color: #ea580c; }
+/* Chain at its peak: bigger, glowing, pulsing — the multiplier is the star. */
+.stat.max { transform: scale(1.12); border-color: #ea580c; background: #ffedd5; box-shadow: 0 0 0 3px #fdba74, 0 0 18px #f59e0b; animation: pulseGrow 1s ease-in-out infinite; }
+@keyframes pulseGrow { 0%, 100% { transform: scale(1.12); } 50% { transform: scale(1.18); } }
+.ic { width: 1em; height: 1em; vertical-align: -0.12em; }
 .timerbar { position: relative; height: 26px; background: #ffe9bd; border-radius: 13px; overflow: hidden; border: 2px solid #fcd34d; }
 .timerbar #timer-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #ea580c); transition: width .3s linear; }
 .timerbar #timer-fill.low { background: linear-gradient(90deg, #dc2626, #ef4444); }
 .timerbar span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; color: #431407; }
-.board { display: grid; grid-template-columns: 1fr 300px; gap: 16px; margin-top: 14px; }
-.golden { background: #fef9c3; border: 2px dashed #eab308; border-radius: 12px; padding: 10px 14px; font-size: 17px; text-align: center; }
-.wordtray { min-height: 74px; margin-top: 12px; background: #fff; border: 3px solid #f59e0b; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
+.board { display: grid; grid-template-columns: 1fr 300px; gap: 16px; margin-top: 18px; }
+.golden { background: #fef9c3; border: 2px dashed #eab308; border-radius: 12px; padding: 14px; font-size: 17px; text-align: center; }
+/* Golden word found: solid gold, gently shining — it is a prize, show it. */
+.golden.found { background: linear-gradient(90deg, #fef08a, #fde047); border: 2px solid #ca8a04; animation: shine 1.6s ease-in-out infinite; }
+@keyframes shine { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.14); } }
+.wordtray { min-height: 84px; margin-top: 14px; background: #fff; border: 3px solid #f59e0b; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
 .wordtray .placeholder { color: #94a3b8; font-size: 17px; }
-.wordtray.filled { border-color: #16a34a; background: #f0fdf4; }
-.tray-letter { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; background: #ea580c; color: #fff; font-size: 32px; font-weight: 900; border-radius: 10px; }
-.rack { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
-.tile { position: relative; width: 84px; height: 84px; font-size: 44px; font-weight: 900; color: #22303c; background: linear-gradient(180deg, #fff, #fde68a); border: 3px solid #d97706; border-radius: 14px; cursor: pointer; box-shadow: 0 4px 0 #b45309; }
+/* Builder tray tells the truth: amber while spelling, green only for a real
+   word the forge knows, red when the spelled word is not a word. */
+.wordtray.filled { border-color: #d97706; background: #fffbeb; }
+.wordtray.valid { border-color: #16a34a; background: #f0fdf4; }
+.wordtray.invalid { border-color: #dc2626; background: #fef2f2; }
+.tray-letter { display: inline-flex; align-items: center; justify-content: center; width: 58px; height: 58px; background: #ea580c; color: #fff; font-size: 34px; font-weight: 900; border-radius: 10px; }
+/* Chain preview under the tray: what the multiplier becomes if forged now. */
+.linkhint { min-height: 24px; margin-top: 6px; text-align: center; font-size: 15px; font-weight: 800; color: #0369a1; }
+.rack { display: flex; gap: 11px; justify-content: center; margin-top: 16px; }
+.tile { position: relative; width: 92px; height: 92px; font-size: 48px; font-weight: 900; color: #22303c; background: linear-gradient(180deg, #fff, #fde68a); border: 3px solid #d97706; border-radius: 14px; cursor: pointer; box-shadow: 0 4px 0 #b45309; }
 .tile:hover { transform: translateY(-3px); }
-.tile .val { position: absolute; right: 7px; bottom: 4px; font-size: 14px; font-weight: 800; color: #92400e; }
+.tile .val { position: absolute; right: 7px; bottom: 4px; font-size: 15px; font-weight: 800; color: #92400e; }
 .tile.picked { background: linear-gradient(180deg, #16a34a, #15803d); color: #fff; border-color: #166534; box-shadow: 0 4px 0 #166534; transform: translateY(3px); }
 .tile.picked .val { color: #dcfce7; }
 .tile.linkable { outline: 3px solid #38bdf8; outline-offset: 2px; }
-.actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+.actions { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
 .actions button { font-size: 18px; font-weight: 800; padding: 12px 22px; border-radius: 12px; cursor: pointer; border: 3px solid; }
 .forge { background: #ea580c; color: #fff; border-color: #9a3412; }
 .forge:disabled { background: #d6d3d1; color: #78716c; border-color: #a8a29e; cursor: not-allowed; }
 .clear, .shuffle { background: #fff; color: #22303c; border-color: #d97706; }
-.message { min-height: 30px; margin-top: 12px; text-align: center; font-size: 19px; font-weight: 700; }
-.message.good { color: #15803d; }
+.message { min-height: 30px; margin-top: 12px; text-align: center; font-size: 20px; font-weight: 700; }
+.message.good { color: #15803d; animation: pop .3s ease; }
 .message.bad { color: #dc2626; }
-.message.gold { color: #b45309; }
+.message.gold { color: #b45309; animation: pop .3s ease; }
 .message.info { color: #57534e; }
-.howto-mini { margin-top: 6px; background: #fff; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.45; border: 2px solid #fde68a; }
+@keyframes pop { from { transform: scale(.94); opacity: .5; } to { transform: scale(1); opacity: 1; } }
+.howto-mini { margin-top: 6px; background: #fff; border-radius: 12px; padding: 13px 16px; font-size: 15px; line-height: 1.5; border: 2px solid #fde68a; }
 .side h2 { font-size: 19px; letter-spacing: 1px; color: #92400e; margin-bottom: 8px; }
 .forged { list-style: none; }
 .forged li { display: flex; gap: 8px; align-items: center; background: #fff; border: 2px solid #fde68a; border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; font-size: 17px; }
@@ -69,3 +83,22 @@ body {
 .finalgrid div { background: #fff; border: 2px solid #fde68a; border-radius: 12px; padding: 12px; }
 .finalgrid span { display: block; font-size: 12px; font-weight: 700; letter-spacing: 2px; color: #92400e; }
 .finalgrid b { font-size: 26px; }
+/* Game-over hero: the final score is the biggest number on the card, with a
+   NEW BEST badge and a little ember celebration when it is one. */
+.final-score { margin: 4px 0 2px; }
+.final-score span { display: block; font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #92400e; }
+.final-score b { font-size: 76px; line-height: 1; font-weight: 900; color: #ea580c; }
+.newbest { display: inline-block; background: linear-gradient(90deg, #fbbf24, #f59e0b); color: #431407; font-size: 20px; font-weight: 900; letter-spacing: 2px; border-radius: 999px; padding: 6px 18px; margin: 6px 0 12px; box-shadow: 0 0 16px #fbbf24; animation: shine 1.6s ease-in-out infinite; }
+.embers { font-size: 26px; letter-spacing: 6px; margin: 2px 0 0; }
+.embers span { display: inline-block; animation: emberFloat 1.8s ease-in-out infinite; }
+.embers span:nth-child(2n) { animation-delay: .45s; }
+.embers span:nth-child(3n) { animation-delay: .9s; }
+@keyframes emberFloat { 0%, 100% { transform: translateY(0); opacity: 1; } 50% { transform: translateY(-8px); opacity: .75; } }
+/* Small screens: shrink the tiles and stack the side panel below the board. */
+@media (max-width: 900px) {
+  .tile { width: 64px; height: 64px; font-size: 34px; }
+  .tray-letter { width: 44px; height: 44px; font-size: 26px; }
+  .board { grid-template-columns: 1fr; }
+  .brand { font-size: 26px; }
+  .final-score b { font-size: 56px; }
+}
