@@ -1,11 +1,13 @@
 // Letterforge world: the whole game state and its rules, with no DOM in it,
 // so the screenshot autopilot can play the real rules forward deterministically.
 import {
-  CHAIN_MAX, GOLDEN_BONUS, MIN_WORD, RACK_SIZE, ROUND_SECONDS, ROUNDS,
-  ROUND_SEEDS, chainMultiplier, wordBasePoints,
+  CHAIN_MAX, GOLDEN_BONUS, HINTS_PER_ROUND, MIN_WORD, RACK_SIZE,
+  ROUND_SECONDS, ROUNDS, ROUND_SEEDS, THEME_MULT, chainMultiplier,
+  wordBasePoints,
 } from './config.js';
 import { drawLetter, mulberry32, shuffled } from './random.js';
 import { LETTER_BAG } from './config.js';
+import { isThemeWord } from './themes.js';
 import { canSpellFrom, findWords, isWord } from './words.js';
 
 export const SCREEN_TITLE = 'title';
@@ -37,6 +39,14 @@ export function createWorld(seed) {
     goldenFound: false,
     goldenCount: 0,
     goldenWord: '',
+    // The golden word's hunt, letter by letter: a letter lights up in the
+    // slots the moment a forged word uses it, so the player watches the
+    // golden word take shape instead of guessing in the dark.
+    goldenLetters: new Set(),
+    theme: '',
+    themeCount: 0,
+    hints: HINTS_PER_ROUND,
+    roundWords: 0,
     message: '',
     messageKind: '',
     wordsForged: 0,
@@ -91,6 +101,11 @@ export function startRound(world) {
   const seed = ROUND_SEEDS[world.round - 1];
   world.goldenWord = seed.golden;
   world.goldenFound = false;
+  world.goldenLetters = new Set();
+  world.theme = seed.theme;
+  world.themeCount = world.themeCount ?? 0;
+  world.hints = HINTS_PER_ROUND;
+  world.roundWords = 0;
   world.chain = 0;
   world.lastWord = '';
   world.forged = [];
@@ -156,7 +171,8 @@ export function forge(world) {
   world.chain = linked ? Math.min(world.chain + 1, CHAIN_MAX - 1) : 0;
   world.bestChain = Math.max(world.bestChain, world.chain);
   const mult = chainMultiplier(world.chain);
-  let points = wordBasePoints(word) * mult;
+  const theme = isThemeWord(word, world.theme);
+  let points = wordBasePoints(word) * mult * (theme ? THEME_MULT : 1);
   let golden = false;
   if (word === world.goldenWord && !world.goldenFound) {
     golden = true;
@@ -164,11 +180,16 @@ export function forge(world) {
     world.goldenCount += 1;
     points += GOLDEN_BONUS;
   }
+  // Every letter of the forged word that belongs to the golden word lights
+  // up one of its slots, so the hunt is visible even before it is found.
+  for (const ch of word) if (world.goldenWord.includes(ch)) world.goldenLetters.add(ch);
+  if (theme) world.themeCount += 1;
+  world.roundWords += 1;
   world.score += points;
   world.roundScore += points;
   world.wordsForged += 1;
   if (word.length > world.longestWord.length) world.longestWord = word;
-  world.forged.unshift({ word, points, mult, golden });
+  world.forged.unshift({ word, points, mult, golden, theme });
   world.forged = world.forged.slice(0, 8);
   world.lastWord = word;
   // Burn the forged tiles away; fresh letters drop in to refill the rack,
@@ -181,13 +202,51 @@ export function forge(world) {
   let fi = 0;
   world.rack = world.rack.map((ch, i) => (used.has(i) ? fresh[fi++] : ch));
   world.selected = [];
+  const chainPart = linked ? ` — CHAIN ×${mult}` : '';
+  const themePart = theme ? ` — THEME ×${THEME_MULT}` : '';
   world.message = golden
     ? `GOLDEN WORD! ${word} +${points} pts`
-    : linked
-      ? `${word} forged — CHAIN ×${mult}! +${points} pts`
-      : `${word} forged! +${points} pts`;
+    : theme
+      ? `${word} forged${chainPart}${themePart}! +${points} pts`
+      : linked
+        ? `${word} forged — CHAIN ×${mult}! +${points} pts`
+        : `${word} forged! +${points} pts`;
   world.messageKind = golden ? 'gold' : 'good';
   return golden ? EVENT_FORGED | EVENT_GOLDEN : EVENT_FORGED;
+}
+
+/**
+ * What the word being spelled would score if forged now — base points, the
+ * chain multiplier it would land on, and whether it is a theme word. Null
+ * when the spelled string is not a forgeable word: the tray and the FORGE
+ * button show this live, so the player always knows what a word is worth
+ * before spending it.
+ */
+export function previewPoints(world, word) {
+  if (word.length < MIN_WORD || !isWord(word, MIN_WORD) || !canSpellFrom(word, world.rack)) return null;
+  const linked = world.lastWord !== '' && sharesLetter(word, world.lastWord);
+  const mult = chainMultiplier(linked ? world.chain + 1 : 0);
+  const theme = isThemeWord(word, world.theme);
+  const base = wordBasePoints(word);
+  return { base, mult, theme, total: base * mult * (theme ? THEME_MULT : 1) };
+}
+
+/**
+ * Spend one hint: spell the player's best next word for them (the autopilot's
+ * pick, a linked word when one exists) by selecting its tiles, and leave the
+ * forging to the player. Returns the hinted word, or null when no hint is
+ * left or no word can be spelled from the rack.
+ */
+export function useHint(world) {
+  if (world.hints <= 0) return null;
+  const word = autopilotWord(world);
+  if (!word) return null;
+  world.hints -= 1;
+  world.selected = [];
+  for (const ch of word) typeLetter(world, ch);
+  world.message = `HINT: ${word} is on the rack — forge it, or clear and find your own!`;
+  world.messageKind = 'info';
+  return word;
 }
 
 /** Advance the round clock; ends the round (or the game) when it hits zero. */
@@ -218,6 +277,7 @@ export function resetGame(world) {
   world.longestWord = '';
   world.bestChain = 0;
   world.goldenCount = 0;
+  world.themeCount = 0;
   world.newBest = false;
   startRound(world);
 }

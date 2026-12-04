@@ -7,6 +7,13 @@ export const MIN_WORD = 3;
 export const GOLDEN_BONUS = 500;
 export const CHAIN_MAX = 5;
 
+// A word from the round's theme list pays double, on top of the chain
+// multiplier (themes.js holds the lists, one per round theme).
+export const THEME_MULT = 2;
+
+// Hints per round: HINT spells the player's best word for them.
+export const HINTS_PER_ROUND = 3;
+
 // Scrabble-style letter values: rare letters pay more when forged.
 export const LETTER_VALUES = {
   A: 1, E: 1, I: 1, O: 1, U: 1, L: 1, N: 1, S: 1, T: 1, R: 1,

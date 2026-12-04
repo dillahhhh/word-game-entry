@@ -2,7 +2,7 @@
 // letters stay crisp at any size. Bright, warm, high contrast: the judge reads
 // the game from a small contact sheet, so nothing here is small or dim.
 import { CHAIN_MAX, LETTER_VALUES, MIN_WORD, ROUND_SECONDS, ROUNDS, chainMultiplier } from './config.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_ROUND_END, SCREEN_TITLE, sharesLetter } from './world.js';
+import { SCREEN_OVER, SCREEN_PLAY, SCREEN_ROUND_END, SCREEN_TITLE, previewPoints, sharesLetter } from './world.js';
 import { canSpellFrom, isPrefix, isWord } from './words.js';
 
 // Inline chain-link icon (an SVG, not an emoji: ⛓ renders as an empty box on
@@ -27,16 +27,18 @@ export function buildApp(root) {
   <main class="board">
     <section class="play">
       <div class="golden" id="golden-hint"></div>
+      <div class="theme" id="theme-hint"></div>
       <div class="wordtray" id="word-tray"><span class="placeholder">Click tiles or type to spell a word…</span></div>
       <div class="linkhint" id="link-hint"></div>
       <div class="rack" id="rack"></div>
       <div class="actions">
         <button id="btn-forge" class="forge">🔥 FORGE WORD</button>
+        <button id="btn-hint" class="hint">💡 HINT (3)</button>
         <button id="btn-clear" class="clear">✕ CLEAR</button>
         <button id="btn-shuffle" class="shuffle">⇄ SHUFFLE</button>
       </div>
       <div class="message" id="message"></div>
-      <div class="howto-mini">${LINK_ICON} <b>THE TWIST — CHAIN:</b> if your word shares a letter with the last forged word, the chain grows and every point multiplies (×2 … ×5). Break the link and the chain cools to ×1. <b>Golden word</b> each round: +500! Blue-ringed tiles link to your last word.</div>
+      <div class="howto-mini">${LINK_ICON} <b>THE TWIST — CHAIN:</b> share a letter with the last forged word and points multiply (×2 … ×5). <b>🎯 Theme words pay ×2 — look for ★!</b> <b>💡 HINT</b> spells your best word. Blue-ringed tiles link.</div>
     </section>
     <aside class="side">
       <h2>FORGED WORDS</h2>
@@ -53,10 +55,12 @@ export function buildApp(root) {
     timerFill: root.querySelector('#timer-fill'),
     timerText: root.querySelector('#timer-text'),
     golden: root.querySelector('#golden-hint'),
+    theme: root.querySelector('#theme-hint'),
     tray: root.querySelector('#word-tray'),
     linkHint: root.querySelector('#link-hint'),
     rack: root.querySelector('#rack'),
     forge: root.querySelector('#btn-forge'),
+    hint: root.querySelector('#btn-hint'),
     clear: root.querySelector('#btn-clear'),
     shuffle: root.querySelector('#btn-shuffle'),
     message: root.querySelector('#message'),
@@ -80,10 +84,14 @@ export function render(world) {
   els.timerFill.style.width = `${frac * 100}%`;
   els.timerFill.classList.toggle('low', frac < 0.25);
   els.timerText.textContent = `${Math.ceil(world.timeLeft)}s`;
+  // The golden word as letter slots: a letter lights up gold the moment a
+  // forged word uses it, so the player watches the hunt take shape. Once
+  // found, the banner turns into the prize itself.
   els.golden.innerHTML = world.goldenFound
     ? `⭐ GOLDEN WORD FOUND: <b>${world.goldenWord}</b> (+500)`
-    : `⭐ GOLDEN WORD: <b>${world.goldenWord.length} letters</b> hiding in this rack — forge it for <b>+500</b>!`;
+    : `⭐ GOLDEN WORD: <span class="slots">${world.goldenWord.split('').map((ch) => (world.goldenLetters.has(ch) ? `<b class="slot-hit">${ch}</b>` : '<span class="slot-miss">·</span>')).join('')}</span> — forge it for <b>+500</b>!`;
   els.golden.classList.toggle('found', world.goldenFound);
+  els.theme.innerHTML = `🎯 THEME: <b>${world.theme.toUpperCase()}</b> — theme words pay <b>×2</b>!`;
   const word = world.selected.map((i) => world.rack[i]).join('');
   els.tray.innerHTML = word === ''
     ? '<span class="placeholder">Click tiles or type to spell a word…</span>'
@@ -97,23 +105,35 @@ export function render(world) {
   els.tray.classList.toggle('invalid', word.length >= MIN_WORD && !validWord && !isPrefix(word));
   // Chain preview: when the word being spelled links to the last forged
   // word, say so — and what the multiplier becomes if it is forged now.
+  // A theme word gets its ★ here too, so the double points are visible
+  // before the forge, not only after it.
   const linked = word !== '' && world.lastWord !== '' && sharesLetter(word, world.lastWord);
+  const preview = previewPoints(world, word);
   els.linkHint.textContent = linked
-    ? `Links to ${world.lastWord} — forge now for ×${chainMultiplier(world.chain + 1)}!`
-    : '';
-  els.linkHint.classList.toggle('show', linked);
+    ? `Links to ${world.lastWord} — forge now for ×${chainMultiplier(world.chain + 1)}!${preview && preview.theme ? ' ★ THEME ×2!' : ''}`
+    : preview && preview.theme
+      ? '★ THEME WORD — forge now for double points!'
+      : '';
+  els.linkHint.classList.toggle('show', linked || !!(preview && preview.theme));
   els.rack.innerHTML = world.rack.map((ch, i) => {
     const picked = world.selected.includes(i);
     const last = world.lastWord.includes(ch);
     return `<button class="tile${picked ? ' picked' : ''}${last ? ' linkable' : ''}" data-tile="${i}" title="letter ${ch}">${ch}<span class="val">${LETTER_VALUES[ch] ?? 1}</span></button>`;
   }).join('');
   els.forge.disabled = word.length < 3;
+  // The FORGE button always shows what the spelled word is worth right now:
+  // base points, chain multiplier and theme double included.
+  els.forge.textContent = preview
+    ? `🔥 FORGE WORD · +${preview.total.toLocaleString('en-US')} pts`
+    : '🔥 FORGE WORD';
+  els.hint.textContent = `💡 HINT (${world.hints})`;
+  els.hint.disabled = world.hints <= 0;
   els.message.textContent = world.message;
   els.message.className = `message ${world.messageKind || ''}`;
   els.forged.innerHTML = world.forged.length === 0
     ? '<li class="empty">Nothing forged yet — spell your first word!</li>'
-    : world.forged.map((f) => `<li class="${f.golden ? 'gold' : ''}"><b>${f.word}</b><span>×${f.mult}</span><span>+${f.points.toLocaleString('en-US')}</span></li>`).join('');
-  els.roundInfo.innerHTML = `<b>Round ${world.round}</b> — ${world.wordsForged} words forged · longest <b>${world.longestWord || '—'}</b> · best chain ×${chainMultiplier(world.bestChain)}`;
+    : world.forged.map((f) => `<li class="${f.golden ? 'gold' : ''}${f.theme ? ' theme' : ''}"><b>${f.word}</b>${f.theme ? '<span class="tag">★ THEME ×2</span>' : ''}<span>×${f.mult}</span><span>+${f.points.toLocaleString('en-US')}</span></li>`).join('');
+  els.roundInfo.innerHTML = `<b>Round ${world.round}</b> — ${world.roundWords} words this round · ${world.wordsForged} total · longest <b>${world.longestWord || '—'}</b> · best chain ×${chainMultiplier(world.bestChain)}`;
   renderOverlay(world);
 }
 
@@ -130,13 +150,14 @@ function renderOverlay(world) {
       <div class="logo">🔥 LETTERFORGE</div>
       <p class="tagline">Forge words from the letter rack. <b>Link them to chain the fire.</b></p>
       <div class="rules">
-        <div><span class="n">1</span><p><b>SPELL</b> — Click tiles or type letters to spell a word (3+ letters), then press <b>ENTER</b> or FORGE WORD.</p></div>
-        <div><span class="n">2</span><p><b>FORGE</b> — Forged letters burn away and fresh letters drop in. Longer, rarer letters score more.</p></div>
-        <div><span class="n">3</span><p><b>CHAIN ${LINK_ICON}</b> — If your word shares a letter with the last forged word, the chain grows: points ×2, ×3, ×4, ×5. Break the link and it cools to ×1. Blue-ringed tiles link to your last word.</p></div>
-        <div><span class="n">4</span><p><b>GOLDEN WORD ⭐</b> — Each round hides one long word in the rack. Forge it for <b>+500 points</b>.</p></div>
-        <div><span class="n">5</span><p><b>5 ROUNDS × 75 SECONDS</b> — Score as much as you can before the fire dies.</p></div>
+        <div><span class="n">1</span><p><b>SPELL</b> — Click tiles or type letters to spell a word (3+ letters), then press <b>ENTER</b> or FORGE WORD. The button shows what it is worth.</p></div>
+        <div><span class="n">2</span><p><b>FORGE</b> — Forged letters burn away; fresh letters drop in. Longer, rarer letters score more.</p></div>
+        <div><span class="n">3</span><p><b>CHAIN ${LINK_ICON}</b> — Share a letter with the last forged word: points ×2, ×3, ×4, ×5. Break the link and it cools to ×1. Blue rings link.</p></div>
+        <div><span class="n">4</span><p><b>GOLDEN WORD ⭐</b> — One long word hides each round. Its letters light up in the slots as you use them — forge it for <b>+500</b>.</p></div>
+        <div><span class="n">5</span><p><b>THEME 🎯</b> — Each round has a theme (Sky, Earth…). Theme words (★) pay <b>DOUBLE</b>, on top of the chain!</p></div>
+        <div><span class="n">6</span><p><b>HINT 💡</b> — Stuck? HINT spells your best word — 3 per round.</p></div>
       </div>
-      <p class="controls">⌨️ Type letters · <b>Enter</b> forge · <b>Backspace</b> undo · <b>Esc</b> clear &nbsp;|&nbsp; 🖱️ Click tiles &amp; buttons</p>
+      <p class="controls"><b>5 ROUNDS × 75 SECONDS</b> · ⌨️ Type · <b>Enter</b> forge · <b>Backspace</b> undo · <b>Esc</b> clear · 🖱️ Click tiles &amp; buttons</p>
       <button class="big" id="btn-start">▶ &nbsp;START FORGING</button>
     </div>`;
   } else if (world.screen === SCREEN_ROUND_END) {
@@ -146,7 +167,7 @@ function renderOverlay(world) {
       <p class="tagline">Round score: <b>${world.roundScore.toLocaleString('en-US')}</b> · Total: <b>${world.score.toLocaleString('en-US')}</b></p>
       <div class="rules">
         <div><span class="n">⭐</span><p>Golden word <b>${world.goldenWord}</b>: ${world.goldenFound ? '<b>FOUND! +500</b>' : 'not found this round — it was hiding in plain sight!'}</p></div>
-        <div><span class="n">${LINK_ICON}</span><p>Best chain this game: <b>×${chainMultiplier(world.bestChain)}</b> · Longest word: <b>${world.longestWord || '—'}</b></p></div>
+        <div><span class="n">${LINK_ICON}</span><p>Best chain this game: <b>×${chainMultiplier(world.bestChain)}</b> · Longest word: <b>${world.longestWord || '—'}</b> · Theme words: <b>${world.themeCount}</b> (×2 each)</p></div>
       </div>
       <button class="big" id="btn-next">▶ &nbsp;NEXT ROUND — ${world.round + 1} / ${ROUNDS}</button>
     </div>`;

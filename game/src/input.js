@@ -1,6 +1,6 @@
 // Letterforge input: mouse clicks on tiles and buttons, plus keyboard play —
 // type letters to pick tiles, Enter to forge, Backspace to undo, Esc to clear.
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_ROUND_END, forge, nextRound, resetGame, toggleTile, typeLetter } from './world.js';
+import { SCREEN_OVER, SCREEN_PLAY, SCREEN_ROUND_END, forge, nextRound, resetGame, toggleTile, typeLetter, useHint } from './world.js';
 
 export function bindInput(world, els, rerender) {
   els.rack.addEventListener('click', (event) => {
@@ -12,6 +12,11 @@ export function bindInput(world, els, rerender) {
   els.forge.addEventListener('click', () => {
     if (world.screen !== SCREEN_PLAY) return;
     forge(world);
+    rerender();
+  });
+  els.hint.addEventListener('click', () => {
+    if (world.screen !== SCREEN_PLAY) return;
+    useHint(world);
     rerender();
   });
   els.clear.addEventListener('click', () => {
